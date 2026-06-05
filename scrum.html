@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scrum Sprint Board</title>
+    <style>
+        :root {
+            --bg-color: #f4f5f7;
+            --column-bg: #ebecf0;
+            --card-bg: #ffffff;
+            --text-color: #172b4d;
+            --primary-color: #0052cc;
+            --success-color: #36b37e;
+            --warning-color: #ffab00;
+            --danger-color: #ff5630;
+            --story-color: #0052cc;
+            --bug-color: #ff5630;
+            --task-color: #36b37e;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+
+        body { background-color: var(--bg-color); color: var(--text-color); padding: 20px; min-height: 100vh; }
+
+        /* --- Header & Sprint Info --- */
+        .sprint-header {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .sprint-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .sprint-title h1 { font-size: 24px; color: var(--primary-color); }
+        .sprint-goal { font-size: 14px; color: #5e6c84; margin-top: 5px; font-style: italic; }
+
+        .sprint-stats {
+            text-align: right;
+        }
+
+        .points-display {
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .progress-bar-bg {
+            width: 250px;
+            height: 10px;
+            background-color: #dfe1e6;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background-color: var(--success-color);
+            width: 0%;
+            transition: width 0.4s ease;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        button:hover { opacity: 0.8; }
+
+        .btn-primary { background-color: var(--primary-color); color: white; }
+        .btn-danger { background-color: var(--danger-color); color: white; }
+
+        /* --- Board Layout --- */
+        .board {
+            display: flex;
+            gap: 16px;
+            overflow-x: auto;
+            padding-bottom: 20px;
+            align-items: flex-start;
+        }
+
+        .column {
+            background-color: var(--column-bg);
+            border-radius: 8px;
+            width: 280px;
+            min-width: 280px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            max-height: 75vh;
+        }
+
+        .column-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid rgba(0,0,0,0.05);
+            font-size: 14px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #5e6c84;
+        }
+
+        .task-list {
+            flex: 1;
+            overflow-y: auto;
+            min-height: 100px;
+        }
+
+        /* --- Task Card --- */
+        .task {
+            background-color: var(--card-bg);
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 2px rgba(9, 30, 66, 0.25);
+            cursor: grab;
+            transition: transform 0.2s, box-shadow 0.2s;
+            border-left: 4px solid transparent;
+        }
+
+        .task:active { cursor: grabbing; }
+        .task.dragging { opacity: 0.5; transform: scale(0.98); }
+
+        /* Tipos de Tarefa (Borda colorida) */
+        .task.type-story { border-left-color: var(--story-color); }
+        .task.type-bug { border-left-color: var(--bug-color); }
+        .task.type-task { border-left-color: var(--task-color); }
+
+        .task-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .task-type {
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: white;
+        }
+        .type-story .task-type { background-color: var(--story-color); }
+        .type-bug .task-type { background-color: var(--bug-color); }
+        .type-task .task-type { background-color: var(--task-color); }
+
+        .task-points {
+            background-color: #f4f5f7;
+            color: #172b4d;
+            font-size: 12px;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid #dfe1e6;
+        }
+
+        .task-title {
+            font-size: 14px;
+            line-height: 1.4;
+            margin-bottom: 8px;
+            word-wrap: break-word;
+        }
+
+        .task-footer {
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #999;
+            cursor: pointer;
+            font-size: 18px;
+            padding: 0 4px;
+        }
+        .delete-btn:hover { color: var(--danger-color); }
+
+        /* --- Modal --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none; justify-content: center; align-items: center; z-index: 1000;
+        }
+        .modal-overlay.active { display: flex; }
+
+        .modal {
+            background: white; padding: 24px; border-radius: 8px; width: 400px; max-width: 90%;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .modal h2 { margin-bottom: 16px; font-size: 18px; }
+        
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #5e6c84; }
+        .form-group input, .form-group select {
+            width: 100%; padding: 8px; border: 2px solid #dfe1e6; border-radius: 4px; font-size: 14px; outline: none;
+        }
+        .form-group input:focus, .form-group select:focus { border-color: var(--primary-color); }
+
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+        .btn-secondary { background-color: #dfe1e6; color: var(--text-color); }
+
+    </style>
+</head>
+<body>
+
+    <!-- Cabeçalho da Sprint -->
+    <div class="sprint-header">
+        <div class="sprint-top">
+            <div class="sprint-title">
+                <h1 id="sprintName">Sprint 1: Lançamento do MVP</h1>
+                <div class="sprint-goal" id="sprintGoal">Meta: Entregar as funcionalidades principais de login e dashboard para validação com o cliente.</div>
+            </div>
+            <div class="sprint-stats">
+                <div class="points-display">
+                    Progresso: <span id="completedPoints">0</span> / <span id="totalPoints">0</span> Story Points
+                </div>
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" id="progressBar"></div>
+                </div>
+            </div>
+        </div>
+        <div class="controls">
+            <button class="btn-primary" onclick="openModal()">+ Adicionar Tarefa à Sprint</button>
+            <button class="btn-danger" onclick="resetSprint()">🔄 Reiniciar Sprint</button>
+        </div>
+    </div>
+
+    <!-- Quadro Scrum -->
+    <div class="board">
+        <div class="column" id="backlog">
+            <div class="column-header">
+                <span>Sprint Backlog</span>
+                <span class="task-count" id="count-backlog">0</span>
+            </div>
+            <div class="task-list" ondrop="drop(event)" ondragover="allowDrop(event)" ondragenter="dragEnter(event)" ondragleave="dragLeave(event)"></div>
+        </div>
+
+        <div class="column" id="inprogress">
+            <div class="column-header">
+                <span>Em Progresso</span>
+                <span class="task-count" id="count-inprogress">0</span>
+            </div>
+            <div class="task-list" ondrop="drop(event)" ondragover="allowDrop(event)" ondragenter="dragEnter(event)" ondragleave="dragLeave(event)"></div>
+        </div>
+
+        <div class="column" id="review">
+            <div class="column-header">
+                <span>Revisão / QA</span>
+                <span class="task-count" id="count-review">0</span>
+            </div>
+            <div class="task-list" ondrop="drop(event)" ondragover="allowDrop(event)" ondragenter="dragEnter(event)" ondragleave="dragLeave(event)"></div>
+        </div>
+
+        <div class="column" id="done">
+            <div class="column-header">
+                <span>Concluído (Done)</span>
+                <span class="task-count" id="count-done">0</span>
+            </div>
+            <div class="task-list" ondrop="drop(event)" ondragover="allowDrop(event)" ondragenter="dragEnter(event)" ondragleave="dragLeave(event)"></div>
+        </div>
+    </div>
+
+    <!-- Modal de Adicionar Tarefa -->
+    <div class="modal-overlay" id="taskModal">
+        <div class="modal">
+            <h2>Nova Tarefa da Sprint</h2>
+            <div class="form-group">
+                <label>Título da Tarefa</label>
+                <input type="text" id="taskTitle" placeholder="Ex: Criar tela de login">
+            </div>
+            <div class="form-group">
+                <label>Tipo</label>
+                <select id="taskType">
+                    <option value="story">📖 História de Usuário</option>
+                    <option value="bug">🐛 Bug</option>
+                    <option value="task">⚙️ Tarefa Técnica</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Story Points (Esforço)</label>
+                <input type="number" id="taskPoints" min="1" max="13" value="3">
+            </div>
+            <div class="modal-actions">
+                <button class="btn-secondary" onclick="closeModal()">Cancelar</button>
+                <button class="btn-primary" onclick="saveTask()">Salvar Tarefa</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Estado da Aplicação ---
+        let tasks = JSON.parse(localStorage.getItem('scrumTasks')) || [
+            { id: '1', title: 'Configurar ambiente de desenvolvimento', type: 'task', points: 2, status: 'done' },
+            { id: '2', title: 'Como usuário, quero fazer login', type: 'story', points: 5, status: 'inprogress' },
+            { id: '3', title: 'Corrigir erro no CSS do header', type: 'bug', points: 1, status: 'backlog' }
+        ];
+
+        // --- Funções de Renderização ---
+        function renderBoard() {
+            // Limpar colunas
+            document.querySelectorAll('.task-list').forEach(list => list.innerHTML = '');
+            
+            // Contadores
+            const counts = { backlog: 0, inprogress: 0, review: 0, done: 0 };
+            let totalPoints = 0;
+            let completedPoints = 0;
+
+            tasks.forEach(task => {
+                counts[task.status]++;
+                totalPoints += parseInt(task.points);
+                if (task.status === 'done') {
+                    completedPoints += parseInt(task.points);
+                }
+
+                // Criar elemento HTML da tarefa
+                const taskEl = document.createElement('div');
+                taskEl.className = `task type-${task.type}`;
+                taskEl.draggable = true;
+                taskEl.id = task.id;
+                taskEl.addEventListener('dragstart', drag);
+                taskEl.addEventListener('dragend', dragEnd);
+
+                const typeLabels = { story: 'História', bug: 'Bug', task: 'Tarefa' };
+
+                taskEl.innerHTML = `
+                    <div class="task-header">
+                        <span class="task-type">${typeLabels[task.type]}</span>
+                        <span class="task-points">${task.points} SP</span>
+                    </div>
+                    <div class="task-title">${task.title}</div>
+                    <div class="task-footer">
+                        <button class="delete-btn" onclick="deleteTask('${task.id}')" title="Remover da Sprint">&times;</button>
+                    </div>
+                `;
+
+                const column = document.querySelector(`#${task.status} .task-list`);
+                if (column) column.appendChild(taskEl);
+            });
+
+            // Atualizar contadores de tarefas
+            Object.keys(counts).forEach(key => {
+                document.getElementById(`count-${key}`).textContent = counts[key];
+            });
+
+            // Atualizar Barra de Progresso da Sprint
+            document.getElementById('totalPoints').textContent = totalPoints;
+            document.getElementById('completedPoints').textContent = completedPoints;
+            
+            const percentage = totalPoints > 0 ? (completedPoints / totalPoints) * 100 : 0;
+            document.getElementById('progressBar').style.width = `${percentage}%`;
+            
+            // Salvar no localStorage
+            localStorage.setItem('scrumTasks', JSON.stringify(tasks));
+        }
+
+        // --- Gerenciamento de Tarefas ---
+        function openModal() {
+            document.getElementById('taskModal').classList.add('active');
+            document.getElementById('taskTitle').focus();
+        }
+
+        function closeModal() {
+            document.getElementById('taskModal').classList.remove('active');
+            document.getElementById('taskTitle').value = '';
+            document.getElementById('taskPoints').value = '3';
+        }
+
+        function saveTask() {
+            const title = document.getElementById('taskTitle').value.trim();
+            const type = document.getElementById('taskType').value;
+            const points = parseInt(document.getElementById('taskPoints').value);
+
+            if (!title) {
+                alert('O título da tarefa é obrigatório!');
+                return;
+            }
+
+            const newTask = {
+                id: Date.now().toString(),
+                title: title,
+                type: type,
+                points: points,
+                status: 'backlog' // Toda nova tarefa vai para o Sprint Backlog
+            };
+
+            tasks.push(newTask);
+            closeModal();
+            renderBoard();
+        }
+
+        function deleteTask(id) {
+            if (confirm('Remover esta tarefa do quadro da Sprint?')) {
+                tasks = tasks.filter(t => t.id !== id);
+                renderBoard();
+            }
+        }
+
+        function resetSprint() {
+            if (confirm('ATENÇÃO: Isso moverá todas as tarefas de volta para o "Sprint Backlog" e zerará o progresso. Continuar?')) {
+                tasks.forEach(t => t.status = 'backlog');
+                renderBoard();
+            }
+        }
+
+        // --- Drag and Drop (Arrastar e Soltar) ---
+        function drag(event) {
+            event.dataTransfer.setData("text", event.target.id);
+            event.target.classList.add('dragging');
+        }
+
+        function dragEnd(event) {
+            event.target.classList.remove('dragging');
+        }
+
+        function allowDrop(event) {
+            event.preventDefault();
+        }
+
+        function dragEnter(event) {
+            event.preventDefault();
+            if (event.target.classList.contains('task-list')) {
+                event.target.style.backgroundColor = 'rgba(0, 82, 204, 0.1)';
+            }
+        }
+
+        function dragLeave(event) {
+            if (event.target.classList.contains('task-list')) {
+                event.target.style.backgroundColor = 'transparent';
+            }
+        }
+
+        function drop(event) {
+            event.preventDefault();
+            document.querySelectorAll('.task-list').forEach(list => list.style.backgroundColor = 'transparent');
+
+            const taskId = event.dataTransfer.getData("text");
+            const dropTarget = event.target.closest('.column');
+
+            if (dropTarget) {
+                const newStatus = dropTarget.id;
+                const taskIndex = tasks.findIndex(t => t.id === taskId);
+                
+                if (taskIndex > -1 && tasks[taskIndex].status !== newStatus) {
+                    tasks[taskIndex].status = newStatus;
+                    renderBoard(); // Re-renderiza para atualizar posições e pontos
+                }
+            }
+        }
+
+        // Fechar modal ao clicar fora
+        document.getElementById('taskModal').addEventListener('click', (e) => {
+            if (e.target.id === 'taskModal') closeModal();
+        });
+
+        // Inicializar
+        renderBoard();
+    </script>
+</body>
+</html>
